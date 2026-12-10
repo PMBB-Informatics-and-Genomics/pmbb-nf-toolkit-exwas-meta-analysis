@@ -1,0 +1,34 @@
+{
+  "title": "pmbb-nf-toolkit-exwas-meta-analysis",
+  "description": "Nextflow pipeline that meta-analyzes SAIGE exome-wide association (ExWAS) summary statistics across cohorts and biobanks: gene-based burden, SKAT and SKAT-O tests and rare single-variant tests, with sample-size weighted Stouffer p-values, inverse-variance weighted effects and Cochran's Q heterogeneity. Part of the PMBB nf-toolkit.",
+  "upload_type": "software",
+  "creators": [
+    {
+      "name": "Rodriguez, Zachary",
+      "affiliation": "University of Pennsylvania",
+      "orcid": "0000-0002-4591-803X"
+    },
+    {
+      "name": "Penn Medicine BioBank"
+    }
+  ],
+  "license": "MIT",
+  "keywords": [
+    "nextflow",
+    "genomics",
+    "exome",
+    "ExWAS",
+    "meta-analysis",
+    "rare variants",
+    "gene-based tests",
+    "SAIGE",
+    "PMBB"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-exwas-meta-analysis",
+      "relation": "isSupplementTo",
+      "scheme": "url"
+    }
+  ]
+}

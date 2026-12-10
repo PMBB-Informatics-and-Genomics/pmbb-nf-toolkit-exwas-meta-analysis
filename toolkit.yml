@@ -1,0 +1,8 @@
+display_name: ExWAS meta-analysis
+category: meta-analysis   # phenotyping | association | meta-analysis | prs | annotation | heritability | post-gwas
+description: Meta-analysis of SAIGE ExWAS gene-based (burden, SKAT, SKAT-O) and rare single-variant results across cohorts and biobanks.
+image: pennbiobank/exwas-meta-analysis
+platforms_tested: [local-docker]
+io_standard: v0
+doi: null
+zenodo_concept_id: null

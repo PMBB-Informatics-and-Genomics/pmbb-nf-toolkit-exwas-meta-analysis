@@ -1,0 +1,104 @@
+// ExWAS meta-analysis pipeline tests. Inputs: simulated SAIGE ExWAS sumstats in tests/data/sumstats
+// (tests/data/make_fixture.py) and pmbb-nf-toolkit-test-data release assets read by URL (gene
+// coordinates, SAIGE group files). Tests tagged "core" run on every PR. Checks: tests/lib/MetaChecks.groovy.
+// Snapshots hold integer tables and row identities only, not float digits.
+nextflow_pipeline {
+    name "exwas-meta-analysis end to end"
+    script "../main.nf"
+
+    test("core: sumstats_dir layout, regions + singles, joint group files (test profile)") {
+        tag "core"
+        when { params { outdir = "$outputDir" } }
+        then {
+            assert workflow.success
+            def m = new groovy.json.JsonSlurper().parse(file("$outputDir/manifest.json"))
+            assert m.io_standard == 'v0'
+            assert m.outputs.any { it.path == 'Summary/exwas_regions_meta_all_suggestive.csv' && it.format == 'csv' }
+
+            // POP3 has no quant_PHENO1 regions file
+            assert file("$outputDir/ExWAS_Meta/sumstats_dropped.txt").text == 'POP3, quant_PHENO1, regions\n'
+
+            // 2 analyses x 2 phenotypes x 2 test types
+            def sumstats = file("$outputDir/ExWAS_Meta/Sumstats").listFiles().collect { it.name }
+            assert sumstats.findAll { it.endsWith('.txt.gz') && !it.contains('effects') }.size() == 8
+
+            def regions = MetaChecks.table("$outputDir/Summary/exwas_regions_meta_all_suggestive.csv")
+            MetaChecks.requireColumns(regions, ['region', 'annot_group', 'max_maf', 'chr', 'pos_start', 'gene_symbol', 'analysis', 'phenotype',
+                'p_burden_stouffer_meta', 'p_skat_stouffer_meta', 'p_skato_stouffer_meta', 'beta_burden_inv_var_meta', 'p_burden_heterogeneity',
+                'mac_meta', 'pass_sug', 'pass_num_genes'], 'regions top hits')
+            MetaChecks.checkPValues(regions, /p_.*_(meta|heterogeneity)/, 'regions top hits')
+            // planted signal: PCSK9 pLoF in every analysis x phenotype, gene symbol from the Ensembl 113 table
+            def pcsk9 = regions.rows.findAll { it.gene_symbol == 'PCSK9' && it.annot_group == 'pLoF' }
+            assert pcsk9.collect { "${it.analysis}:${it.phenotype}" }.unique().sort() ==
+                ['ALL:bin_PHENO1', 'ALL:quant_PHENO1', 'Leave_POP2_Out:bin_PHENO1', 'Leave_POP2_Out:quant_PHENO1']
+            assert pcsk9.every { (it.beta_burden_inv_var_meta as double) > 0 }
+
+            def singles = MetaChecks.table("$outputDir/Summary/exwas_singles_meta_all_suggestive.csv")
+            MetaChecks.requireColumns(singles, ['chr', 'pos', 'effect_allele', 'other_allele', 'p_single_stouffer_meta',
+                'beta_single_inv_var_meta', 'annotation', 'pass_genome_wide'], 'singles top hits')
+            MetaChecks.checkPValues(singles, /p_.*_(meta|heterogeneity)/, 'singles top hits')
+            // planted PCSK9 stop_gained variant, annotated from the joint group files
+            def plof = singles.rows.find { it.analysis == 'ALL' && it.phenotype == 'quant_PHENO1' && it.pos == '55063542' }
+            assert plof : 'PCSK9 chr1:55063542:C:A missing from the singles top hits'
+            assert plof.annotation == '(ENSG00000169174:pLoF)'
+            assert plof.pass_genome_wide == 'True'
+            assert singles.rows.every { it.annotation != 'NA' }
+
+            assert snapshot(
+                path("$outputDir/Summary/exwas_meta_analysis_sizes.csv"),
+                path("$outputDir/Summary/exwas_meta_test_counts.csv"),
+                file("$outputDir/ExWAS_Meta/Joint_Group_Files").listFiles().sort { it.name }.collect { path(it.toString()) },
+                MetaChecks.ids(regions, ['analysis', 'phenotype', 'region', 'annot_group', 'max_maf']),
+                MetaChecks.ids(singles, ['analysis', 'phenotype', 'chr', 'pos', 'effect_allele', 'other_allele'])
+            ).match()
+        }
+    }
+
+    test("core: sample sheet from two biobanks, SKAT/SKAT-O only, MAC filter") {
+        tag "core"
+        when {
+            params {
+                outdir = "$outputDir"
+                sumstats_dir = null
+                input = "$projectDir/tests/data/samplesheet.csv"
+                // null drops the test profile's analyses (Nextflow merges the two maps)
+                analyses = [BB1_BB2: ['BB1_POP1', 'BB1_POP2', 'BB2_POP3'], BB1: ['BB1_POP1', 'BB1_POP2'], ALL: null, Leave_POP2_Out: null]
+                burden_cols = null
+                skat_p_col = 'p_value_skat'
+                skato_p_col = 'p_value'
+                singles_effect_cols = null
+                group_file_prefixes = []
+                group_file_chromosomes = []
+                min_mac = 5
+                min_cc_mac = 2
+            }
+        }
+        then {
+            assert workflow.success
+            // BB2_POP3 has no quant_PHENO1 row in the sample sheet; no singles were requested
+            assert file("$outputDir/ExWAS_Meta/sumstats_dropped.txt").text == 'BB2_POP3, quant_PHENO1, regions\n'
+            assert !file("$outputDir/Summary/exwas_singles_meta_all_suggestive.csv").exists()
+            assert !file("$outputDir/ExWAS_Meta/Joint_Group_Files").exists()
+
+            def full = MetaChecks.table("$outputDir/ExWAS_Meta/Sumstats/BB1_BB2.bin_PHENO1.meta_regions.txt.gz")
+            MetaChecks.requireColumns(full, ['p_skat_stouffer_meta', 'p_skato_stouffer_meta'], 'BB1_BB2 regions')
+            assert !full.header.any { it.contains('burden') } : 'burden columns present although burden_cols = null'
+            assert full.rows.every { (it.mac_meta as double) >= 5 && (it.mac_case_meta as double) >= 2 && (it.mac_control_meta as double) >= 2 }
+            // per-cohort inputs kept under the sample sheet's cohort names
+            def effects = MetaChecks.table("$outputDir/ExWAS_Meta/Sumstats/BB1_BB2.bin_PHENO1.meta_regions.effects.txt.gz")
+            assert effects.header.containsAll(['p_skat_BB1_POP1', 'p_skat_BB1_POP2', 'p_skat_BB2_POP3', 'p_skato_BB2_POP3'])
+
+            def sizes = MetaChecks.table("$outputDir/Summary/exwas_meta_analysis_sizes.csv")
+            assert sizes.rows.collect { "${it.ANALYSIS}:${it.PHENO}:${it.TEST_TYPE}" } ==
+                ['BB1:bin_PHENO1:regions', 'BB1:quant_PHENO1:regions', 'BB1_BB2:bin_PHENO1:regions', 'BB1_BB2:quant_PHENO1:regions']
+        }
+    }
+
+    test("missing analyses fails before any task") {
+        when { params { outdir = "$outputDir"; analyses = null } }
+        then {
+            assert workflow.failed
+            assert workflow.stdout.any { it.contains('--analyses') } || workflow.stderr.any { it.contains('analyses') }
+        }
+    }
+}

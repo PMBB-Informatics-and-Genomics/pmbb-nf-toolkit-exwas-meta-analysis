@@ -1,0 +1,6 @@
+cohort,phenotype,type,sumstats
+BB1_POP1,bin_PHENO1,regions,sumstats/POP1/Sumstats/POP1.bin_PHENO1.exwas_regions.saige.gz
+BB1_POP2,bin_PHENO1,regions,sumstats/POP2/Sumstats/POP2.bin_PHENO1.exwas_regions.saige.gz
+BB2_POP3,bin_PHENO1,regions,sumstats/POP3/Sumstats/POP3.bin_PHENO1.exwas_regions.saige.gz
+BB1_POP1,quant_PHENO1,regions,sumstats/POP1/Sumstats/POP1.quant_PHENO1.exwas_regions.saige.gz
+BB1_POP2,quant_PHENO1,regions,sumstats/POP2/Sumstats/POP2.quant_PHENO1.exwas_regions.saige.gz

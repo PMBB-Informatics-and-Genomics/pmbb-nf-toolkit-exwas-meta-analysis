@@ -1,0 +1,207 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-exwas-meta-analysis/main/nextflow_schema.json",
+  "title": "pmbb-nf-toolkit-exwas-meta-analysis parameters",
+  "description": "Meta-analysis of SAIGE ExWAS gene-based and rare single-variant summary statistics across cohorts and biobanks.",
+  "type": "object",
+  "$defs": {
+    "input_options": {
+      "title": "Inputs",
+      "type": "object",
+      "description": "Where the per-cohort summary statistics are and which analyses to run. Give exactly one of sumstats_dir and input.",
+      "required": [
+        "analyses"
+      ],
+      "properties": {
+        "sumstats_dir": {
+          "type": "string",
+          "format": "directory-path",
+          "description": "Folder laid out as <sumstats_dir>/<cohort>/Sumstats/<cohort>.<phenotype><suffix> (the pmbb-nf-toolkit-saige-family exwas output folder, or symlinks in that shape)."
+        },
+        "input": {
+          "type": "string",
+          "format": "file-path",
+          "pattern": "^\\S+\\.csv$",
+          "description": "Sample sheet CSV with columns cohort, phenotype, type (regions or singles) and sumstats (path or URL; relative paths resolve against the sample sheet's folder). Use it instead of sumstats_dir to combine results from several biobanks or folders."
+        },
+        "analyses": {
+          "type": "object",
+          "description": "Map of meta-analysis name to the cohorts it combines, e.g. {ALL: [AFR, EUR], EUR_only: [EUR]}. Cohort names match the sumstats_dir folders or the sample sheet's cohort column. An analysis set to null is skipped (Nextflow merges this map from a params file into one set in a config, so null drops an analysis a profile defines)."
+        },
+        "bin_pheno_list": {
+          "type": [
+            "array",
+            "string"
+          ],
+          "default": [],
+          "description": "Binary phenotypes to meta-analyze (a list, or comma-separated)."
+        },
+        "quant_pheno_list": {
+          "type": [
+            "array",
+            "string"
+          ],
+          "default": [],
+          "description": "Quantitative phenotypes to meta-analyze (a list, or comma-separated)."
+        },
+        "regions_sumstats_suffix": {
+          "type": "string",
+          "default": ".exwas_regions.saige.gz",
+          "description": "File name suffix of the gene-based (region) sumstats in the sumstats_dir layout."
+        },
+        "singles_sumstats_suffix": {
+          "type": "string",
+          "default": ".exwas_singles.saige.gz",
+          "description": "File name suffix of the single-variant sumstats in the sumstats_dir layout."
+        },
+        "gene_location_file": {
+          "type": "string",
+          "format": "file-path",
+          "description": "Gene coordinates, whitespace-separated with columns gene_id, chromosome, seq_region_start, seq_region_end, gene_symbol (Ensembl BioMart layout). Region names must be gene_ids. Required for region tests."
+        },
+        "group_file_prefixes": {
+          "type": [
+            "array",
+            "string"
+          ],
+          "default": [],
+          "description": "Optional SAIGE group file prefixes (one per cohort or biobank); files are <prefix><chr>.txt. They are merged per chromosome and used to annotate meta-analyzed single variants with their genes and masks."
+        },
+        "group_file_chromosomes": {
+          "type": [
+            "array",
+            "string"
+          ],
+          "default": [],
+          "description": "Chromosomes to read group files for, with group_file_prefixes. A chromosome with no file for a prefix is skipped."
+        }
+      }
+    },
+    "column_options": {
+      "title": "Column names",
+      "type": "object",
+      "description": "Map the internal column names (keys) to the columns of the input sumstats (values). Defaults match pmbb-nf-toolkit-saige-family exwas output. Columns that are not mapped are kept as they are, so SAIGE's mac, mac_case, mac_control and variant_id are used without mapping; unmapped test columns (p_value*, beta*, se_*, standard_error*) are dropped, so only mapped columns feed the tests.",
+      "properties": {
+        "regions_info_cols": {
+          "type": "object",
+          "default": {
+            "region": "gene",
+            "annot_group": "annot",
+            "max_maf": "max_maf",
+            "n": "N",
+            "n_case": "N_case",
+            "n_control": "N_ctrl"
+          },
+          "description": "Region test identity and sample-size columns. region, annot_group and max_maf are required; n, n_case and n_control set the Stouffer weights."
+        },
+        "burden_cols": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "default": {
+            "beta": "beta_burden",
+            "se": "se_burden",
+            "p_value": "p_value_burden"
+          },
+          "description": "Burden effect, standard error and p-value columns (keys beta, se, p_value). Set to null to skip the burden meta-analysis."
+        },
+        "skat_p_col": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": "p_value_skat",
+          "description": "SKAT p-value column; null to skip."
+        },
+        "skato_p_col": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "SKAT-O p-value column (SAIGE's p_value); null (default) to skip."
+        },
+        "singles_info_cols": {
+          "type": "object",
+          "default": {
+            "chr": "chromosome",
+            "pos": "base_pair_location",
+            "effect_allele": "effect_allele",
+            "other_allele": "other_allele",
+            "n": "n",
+            "n_case": "n_case",
+            "n_control": "n_ctrl"
+          },
+          "description": "Single-variant identity and sample-size columns. chr, pos, effect_allele and other_allele are required."
+        },
+        "singles_effect_cols": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "default": {
+            "beta": "beta",
+            "se": "standard_error",
+            "p_value": "p_value"
+          },
+          "description": "Single-variant effect, standard error and p-value columns (keys beta, se, p_value). Set to null to skip the single-variant meta-analysis."
+        }
+      }
+    },
+    "output_options": {
+      "title": "Filters and output",
+      "type": "object",
+      "description": "Test filters, top-hits threshold and where results go.",
+      "properties": {
+        "min_mac": {
+          "type": "number",
+          "default": 0,
+          "minimum": 0,
+          "description": "Drop meta-analyzed tests whose summed minor allele count (mac, or 2 x AF x N for single variants) is below this."
+        },
+        "min_cc_mac": {
+          "type": "number",
+          "default": 0,
+          "minimum": 0,
+          "description": "Binary traits: drop tests whose summed case or control MAC is below this."
+        },
+        "p_cutoff_summarize": {
+          "type": "number",
+          "default": 1e-05,
+          "description": "Suggestive p-value threshold for the top-hits tables (Bonferroni thresholds are added as columns)."
+        },
+        "outdir": {
+          "type": "string",
+          "default": "results",
+          "format": "directory-path",
+          "description": "Output directory."
+        },
+        "publish_dir_mode": {
+          "type": "string",
+          "default": "copy",
+          "enum": [
+            "copy",
+            "copyNoFollow",
+            "link",
+            "move",
+            "rellink",
+            "symlink"
+          ],
+          "hidden": true,
+          "description": "How results are published to outdir."
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "$ref": "#/$defs/input_options"
+    },
+    {
+      "$ref": "#/$defs/column_options"
+    },
+    {
+      "$ref": "#/$defs/output_options"
+    }
+  ]
+}

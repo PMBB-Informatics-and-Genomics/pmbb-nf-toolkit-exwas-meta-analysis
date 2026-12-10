@@ -1,0 +1,11 @@
+# Python tools for the bin/ scripts. Same pins as pennbiobank/saige 0.1.0 (pmbb-nf-toolkit-saige-family).
+# Keep in sync with requirements.txt (pytest in CI) and docker/smoke.sh.
+name: base
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12.13
+  - numpy=2.4.6
+  - pandas=3.0.3
+  - scipy=1.17.1
+  - procps-ng   # `ps`, for Nextflow task metrics
