@@ -309,6 +309,30 @@ def aggregate_counts_and_freqs(all_sumstats, group_info_cols, is_singles):
 
     return meta_results
 
+def read_sumstats(sumstats_list, pheno, info_cols):
+    """Read the munged per-cohort files into one long-form table, with 'cohort' and 'ss_filename'.
+
+    A file with a header and no rows (a small cohort with nothing left after munging) is
+    skipped: pandas reads its columns as object, and concatenating it would turn every numeric
+    column of the combined table into object (the Stouffer test then fails in scipy).
+    """
+    summary_stats_dfs = []
+    for f in sumstats_list:
+        print(f)
+        temp = pd.read_table(f).drop_duplicates()
+        if temp.empty:
+            print('  no rows; skipped')
+            continue
+        name = os.path.basename(f)
+        cohort = name.replace('.munged_meta_singles.txt.gz', '').replace('.munged_meta_regions.txt.gz', '').removesuffix(f'.{pheno}')
+        temp['cohort'] = cohort
+        temp['ss_filename'] = f
+        summary_stats_dfs.append(temp)
+    if not summary_stats_dfs:
+        raise SystemExit(f'No rows in any input file for {pheno}: {", ".join(map(str, sumstats_list))}')
+    return pd.concat(summary_stats_dfs)
+
+
 def main():
     # Parse script arguments
     args = make_arg_parser().parse_args()
@@ -329,18 +353,7 @@ def main():
     # Info columns define unique tests to meta-analyze
     info_cols = ['chr', 'pos', 'effect_allele', 'other_allele'] if is_singles else ['region', 'annot_group', 'max_maf']
 
-    # Iterate over input files to make long-form dataframe
-    summary_stats_dfs = []
-    for f in sumstats_list:
-        print(f)
-        temp = pd.read_table(f).drop_duplicates()
-        name = os.path.basename(f)
-        cohort = name.replace('.munged_meta_singles.txt.gz', '').replace('.munged_meta_regions.txt.gz', '').removesuffix(f'.{pheno}')
-        temp['cohort'] = cohort
-        temp['ss_filename'] = f
-        test_counts = temp[info_cols].value_counts()
-        summary_stats_dfs.append(temp)
-    summary_stats = pd.concat(summary_stats_dfs)
+    summary_stats = read_sumstats(sumstats_list, pheno, info_cols)
 
     # Compute Effective sample size for binary phenotypes, keep N for quantitative
     # N_eff = 2 / (1/N_case + 1/N_control); N where case/control counts are missing

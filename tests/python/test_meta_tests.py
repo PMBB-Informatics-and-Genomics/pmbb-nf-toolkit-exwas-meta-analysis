@@ -1,3 +1,6 @@
+import gzip
+import io
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -56,3 +59,23 @@ def test_region_thresholds(meta):
     assert out.loc[('G3', 'missense', 0.01), 'threshold_genes_per_annot'] == pytest.approx(0.05)
     assert bool(out.loc[('G3', 'missense', 0.01), 'pass_genes_per_annot']) is True
     assert bool(out.loc[('G3', 'missense', 0.01), 'pass_sug']) is False
+
+
+def test_empty_cohort_file_is_skipped(meta, tmp_path):
+    # A small cohort can have no variants left after munging: its file has only a header.
+    # pandas reads those columns as object, which used to turn the combined p-values into
+    # object and crash the Stouffer test (scipy ndtri TypeError).
+    hdr = 'chr\tpos\teffect_allele\tother_allele\tp_single\tn\tn_case\tn_control\n'
+    full = tmp_path / 'PMBB_AFR_M.CV_401.munged_meta_singles.txt.gz'
+    other = tmp_path / 'PMBB_EUR_M.CV_401.munged_meta_singles.txt.gz'
+    empty = tmp_path / 'PMBB_SAS_M.CV_401.munged_meta_singles.txt.gz'
+    pd.read_table(io.StringIO(hdr + '1\t10\tA\tG\t0.04\t300\t100\t200\n')).to_csv(full, sep='\t', index=False)
+    pd.read_table(io.StringIO(hdr + '1\t10\tA\tG\t0.2\t1200\t400\t800\n')).to_csv(other, sep='\t', index=False)
+    empty.write_bytes(gzip.compress(hdr.encode()))
+    info = ['chr', 'pos', 'effect_allele', 'other_allele']
+    ss = meta.read_sumstats([str(full), str(empty), str(other)], 'CV_401', info)
+    assert sorted(ss['cohort'].unique()) == ['PMBB_AFR_M', 'PMBB_EUR_M']
+    assert ss['p_single'].dtype == float
+    ss['n_eff'] = 2 / ((1 / ss['n_control']) + (1 / ss['n_case']))
+    res = meta.perform_two_tailed_stouffers_meta(ss, info)
+    assert res['p_single_stouffer_N_studies'].iloc[0] == 2
