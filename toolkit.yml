@@ -4,5 +4,5 @@ description: Meta-analysis of SAIGE ExWAS gene-based (burden, SKAT, SKAT-O) and 
 image: pennbiobank/exwas-meta-analysis
 platforms_tested: [local-docker]
 io_standard: v0
-doi: null
-zenodo_concept_id: null
+doi: 10.5281/zenodo.25071946
+zenodo_concept_id: 25071946
