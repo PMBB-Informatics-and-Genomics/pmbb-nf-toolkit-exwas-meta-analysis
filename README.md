@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-exwas-meta-analysis/actions/workflows/ci.yml/badge.svg)](https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-exwas-meta-analysis/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-exwas-meta-analysis)](https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-exwas-meta-analysis/releases)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25071946.svg)](https://doi.org/10.5281/zenodo.25071946)
 
 ## Overview
 
