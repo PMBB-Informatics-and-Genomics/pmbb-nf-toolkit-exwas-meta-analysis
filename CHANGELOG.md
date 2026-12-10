@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.0](https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-exwas-meta-analysis/compare/v0.1.1...v1.0.0) (2026-12-10)
+
+
+### Miscellaneous Chores
+
+* release 1.0.0 ([#6](https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-exwas-meta-analysis/issues/6)) ([c9badff](https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-exwas-meta-analysis/commit/c9badfff52671254fe272e07c4509399427f7911))
+
 ## [0.1.1](https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-exwas-meta-analysis-next/compare/v0.1.0...v0.1.1) (2026-12-10)
 
 
